@@ -156,6 +156,42 @@ To ensure tar layers are packaged in a reproducible way, implementations SHOULD 
 - File metadata (such as modification time, owner/group ID) SHOULD be set to known, constant values rather than the current values on disk.
 - Platform/implementation specific metadata SHOULD be omitted from the archive.
 
+### Extracting Layers
+
+This section gives guidance to consumers (container runtimes, volume drivers, model loaders) that extract layers into a model root directory. The contents of a layer are untrusted input: consumers MUST NOT trust entry names or other archive metadata.
+
+**Entry names:**
+
+- Tar entry names are relative to the model root directory into which the layer is extracted. A leading `./` and a trailing `/` are ignored, and an entry that then names the model root itself is ignored.
+- A consumer MUST reject the layer, rather than silently skip the entry, if an entry name is absolute, or contains a `..` component, an empty component (such as `a//b`), or a `.` component (other than the leading `./`). In short, anything that could be written outside the model root MUST fail the layer.
+- A consumer MAY also reject an entry name that it cannot safely represent on the target filesystem, such as one containing a backslash or colon on Windows.
+- Entries MUST be validated before any data is written for them, and a rejected layer MUST NOT leave files outside the model root.
+
+**Entry types:**
+
+- Only regular files and directories are materialized.
+- Symbolic links and hard links SHOULD be skipped with a warning. Consumers MUST NOT create links that point outside the model root, and MUST NOT write through a link.
+- Device nodes and FIFOs MUST cause the layer to be rejected.
+
+**File permissions:**
+
+- Consumers SHOULD NOT apply setuid, setgid or sticky bits, and SHOULD NOT apply the `uid` and `gid` of the archive.
+- Consumers MUST honor the deployment's permission policy, including a restrictive `umask`, and MUST NOT widen the permissions recorded in the archive. A shared model cache can opt into broader access explicitly.
+- This does not conflict with [File Attributes](#file-attributes), which governs what packagers include in a layer, not what consumers apply.
+
+**Compression:**
+
+- For `+gzip` layers, the stream MUST be read as a multi-member gzip stream, and for `+zstd` layers frame by frame (as the Go `compress/gzip` and zstd readers do). The resulting tar stream is then processed identically to the uncompressed tar media types.
+
+**Raw layers:**
+
+- For `.raw` layers there is no archive: the blob is the file itself. If the layer has the optional `org.cncf.model.filepath` annotation (see [Layer Annotation Keys](./annotations.md#layer-annotation-keys)), it gives the destination relative to the model root. How a consumer names a layer without that annotation is up to the consumer.
+- Any annotation-derived destination is untrusted. A consumer MUST validate it against the same path requirements as a tar entry name, and MUST NOT write a layer whose destination is unsafe to the model root.
+
+**Atomicity:**
+
+- Extraction SHOULD be atomic from the consumer's point of view. A layer that failed or was interrupted MUST NOT be treated as present, for example by extracting to a temporary location, or by writing a completion marker that is placed outside the directory the archive can write to and only after extraction succeeds.
+
 ## Workflow
 
 The model format specification naturally aligns with the standard [OCI distribution specification][distribution-spec].
