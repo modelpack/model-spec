@@ -192,6 +192,30 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 
 - Extraction SHOULD be atomic from the consumer's point of view. A layer that failed or was interrupted MUST NOT be treated as present, for example by extracting to a temporary location, or by writing a completion marker that is placed outside the directory the archive can write to and only after extraction succeeds.
 
+## Guidance on Distribution
+
+This specification does not define a transfer protocol. A model artifact is pushed and pulled with the [OCI distribution specification][distribution-spec], which moves each layer as one opaque blob named by its digest. This section gives guidance to packagers and consumers on avoiding repeated transfer and storage within those limits, and states what is left to implementations.
+
+**Layer granularity:**
+
+- A blob is shared between artifacts, repositories and versions of a model only when its digest is the same. Changing one byte of a layer makes it a different blob, which is transferred and stored in full.
+- This is why model weights files SHOULD be packaged into separate layers (see the [media types](#oci-image-manifest-specification-for-model-artifacts)): a new version of a model that changes one file then shares every other layer with the previous version.
+- A layer has the same digest each time it is packaged only if packaging is [reproducible](#reproducibility).
+
+**Transfer:**
+
+- The manifest and the [model artifact configuration](./config.md) are small and describe every layer (media type, size, annotations). A consumer MAY read them first and fetch only the layers it needs, for example the weights but not the datasets.
+- A consumer SHOULD NOT fetch a blob it already holds, and a packager SHOULD [check whether the registry holds a blob](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#checking-if-content-exists-in-the-registry) before uploading it.
+- Layers are independent blobs, so they MAY be transferred concurrently.
+- A consumer SHOULD continue an interrupted download with an HTTP `Range` request where the registry [supports it](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-blobs), instead of starting again, and verify the complete blob against its digest.
+- When an artifact is copied between repositories of one registry, the client MAY ask the registry to [mount](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#mounting-a-blob-from-another-repository) each blob instead of uploading it.
+
+**Below layer granularity:**
+
+- This specification does not define a chunked or seekable layer format, deltas between layers, or peer-to-peer transfer. A file that changes in part is a new layer in full.
+- An implementation MAY provide such a mechanism beside the distribution API, for example by distributing blobs peer to peer as [Dragonfly](https://d7y.io/) does, or by negotiating which content-defined chunks of a blob the other side lacks as the [llmman hub protocol](https://github.com/llmmanorg/llmman/blob/main/docs/hub.md#the-hub-protocol-chunk-aware-push-and-pull) does.
+- Such a mechanism MUST NOT change the artifact. The manifest, the configuration and every layer blob stay byte for byte what the packager produced, and a blob assembled from parts MUST match the digest in its descriptor before it is used. An artifact pushed with the mechanism can then be pulled by a client that only implements the distribution API, and the reverse.
+
 ## Workflow
 
 The model format specification naturally aligns with the standard [OCI distribution specification][distribution-spec].
