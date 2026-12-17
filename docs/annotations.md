@@ -6,7 +6,7 @@ This property contains arbitrary metadata, and SHOULD follow the rules of [OCI i
 
 ### Layer Annotation Keys
 
-- **`org.cncf.model.filepath`**: Specifies the file path of the layer (string).
+- **`org.cncf.model.filepath`**: Specifies the destination file path of the layer relative to the model root directory (string). For `.raw` layers, consumers use this path to materialize the blob and MUST give it precedence over `org.opencontainers.image.title`; for `.tar`, `.tar+gzip`, and `.tar+zstd` layers, it is informational only and consumers MUST extract using tar header paths instead. See [Extracting Layers](./spec.md#extracting-layers) for validation rules.
 
 - **`org.cncf.model.file.metadata+json`**: Specifies the metadata of the file (string), value is the JSON string of [File Metadata Annotation Value](#File-Metadata-Annotation-Value).
 

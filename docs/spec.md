@@ -163,6 +163,7 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 **Entry names:**
 
 - Tar entry names are relative to the model root directory into which the layer is extracted. A leading `./` and a trailing `/` are ignored, and an entry that then names the model root itself is ignored.
+- For `.tar`, `.tar+gzip`, and `.tar+zstd` layers, entry paths come solely from the tar headers. Consumers MUST ignore `org.cncf.model.filepath` and `org.opencontainers.image.title` when determining extraction paths for tar layers, even if those annotations are present on the layer descriptor (for example, as informational metadata for single-file archives).
 - A consumer MUST reject the layer, rather than silently skip the entry, if an entry name is absolute, or contains a `..` component, an empty component (such as `a//b`), or a `.` component (other than the leading `./`). In short, anything that could be written outside the model root MUST fail the layer.
 - A consumer MAY also reject an entry name that it cannot safely represent on the target filesystem, such as one containing a backslash or colon on Windows.
 - Entries MUST be validated before any data is written for them, and a rejected layer MUST NOT leave files outside the model root.
@@ -175,8 +176,9 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 
 **File permissions:**
 
-- Consumers SHOULD NOT apply setuid, setgid or sticky bits, and SHOULD NOT apply the `uid` and `gid` of the archive.
-- Consumers MUST honor the deployment's permission policy, including a restrictive `umask`, and MUST NOT widen the permissions recorded in the archive. A shared model cache can opt into broader access explicitly.
+- Consumers SHOULD NOT apply setuid, setgid or sticky bits, and SHOULD NOT apply the `uid` and `gid` of the archive or of `org.cncf.model.file.metadata+json`.
+- Consumers MUST honor the deployment's permission policy, including a restrictive `umask`, and MUST NOT widen the permissions recorded in the archive or metadata annotation. A shared model cache can opt into broader access explicitly.
+- For `.raw` layers, consumers MAY apply the `mode` from `org.cncf.model.file.metadata+json` (subject to the restrictions above and never widening permissions). When that annotation is absent or `mode` is `0`, consumers SHOULD materialize the file as a regular non-executable file using the deployment's default file creation mode and `umask`, and assign ownership according to the runtime or mount policy.
 - This does not conflict with [File Attributes](#file-attributes), which governs what packagers include in a layer, not what consumers apply.
 
 **Compression:**
@@ -185,8 +187,9 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 
 **Raw layers:**
 
-- For `.raw` layers there is no archive: the blob is the file itself. If the layer has the optional `org.cncf.model.filepath` annotation (see [Layer Annotation Keys](./annotations.md#layer-annotation-keys)), it gives the destination relative to the model root. How a consumer names a layer without that annotation is up to the consumer.
-- Any annotation-derived destination is untrusted. A consumer MUST validate it against the same path requirements as a tar entry name, and MUST NOT write a layer whose destination is unsafe to the model root.
+- For `.raw` layers there is no archive: the blob is the file itself.
+- To determine the destination path relative to the model root, consumers MUST check `org.cncf.model.filepath` (see [Layer Annotation Keys](./annotations.md#layer-annotation-keys)) first. If `org.cncf.model.filepath` is absent or empty, consumers MAY fall back to `org.opencontainers.image.title` for interoperability with generic OCI artifact tooling. When both annotations are present and non-empty, `org.cncf.model.filepath` MUST take precedence. If neither annotation is present, how a consumer names the file is implementation-defined (for example, using the layer digest or rejecting the layer).
+- Any annotation-derived destination is untrusted. A consumer MUST validate it against the same path requirements as a tar entry name, MUST reject a path that resolves to the model root itself or has a trailing `/` (since a `.raw` layer is always a regular file), and MUST NOT write a layer whose destination is unsafe to the model root.
 
 **Atomicity:**
 
