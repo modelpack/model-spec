@@ -178,7 +178,8 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 
 - Consumers SHOULD NOT apply setuid, setgid or sticky bits, and SHOULD NOT apply the `uid` and `gid` of the archive or of `org.cncf.model.file.metadata+json`.
 - Consumers MUST honor the deployment's permission policy, including a restrictive `umask`, and MUST NOT widen the permissions recorded in the archive or metadata annotation. A shared model cache can opt into broader access explicitly.
-- For `.raw` layers, consumers MAY apply the `mode` from `org.cncf.model.file.metadata+json` (subject to the restrictions above and never widening permissions). When that annotation is absent or `mode` is `0`, consumers SHOULD materialize the file as a regular non-executable file using the deployment's default file creation mode and `umask`, and assign ownership according to the runtime or mount policy.
+- For `.raw` layers, consumers MAY apply the `mode` from `org.cncf.model.file.metadata+json` (subject to the restrictions above and never widening permissions). When that annotation is absent or `mode` is `0`, consumers SHOULD materialize the file as a regular non-executable file using the deployment's default file creation mode and `umask`.
+- For all layer types, consumers SHOULD assign ownership according to the runtime or mount policy.
 - This does not conflict with [File Attributes](#file-attributes), which governs what packagers include in a layer, not what consumers apply.
 
 **Compression:**
@@ -188,7 +189,7 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 **Raw layers:**
 
 - For `.raw` layers there is no archive: the blob is the file itself.
-- To determine the destination path relative to the model root, consumers MUST check `org.cncf.model.filepath` (see [Layer Annotation Keys](./annotations.md#layer-annotation-keys)) first. If `org.cncf.model.filepath` is absent or empty, consumers MAY fall back to `org.opencontainers.image.title` for interoperability with generic OCI artifact tooling. When both annotations are present and non-empty, `org.cncf.model.filepath` MUST take precedence. If neither annotation is present, how a consumer names the file is implementation-defined (for example, using the layer digest or rejecting the layer).
+- To determine the destination path relative to the model root, consumers MUST check `org.cncf.model.filepath` (see [Layer Annotation Keys](./annotations.md#layer-annotation-keys)) first. If `org.cncf.model.filepath` is absent or empty, consumers MAY fall back to `org.opencontainers.image.title` for interoperability with generic OCI artifact tooling. When both annotations are present and non-empty, `org.cncf.model.filepath` MUST take precedence. Consumers MUST NOT fall back to `org.opencontainers.image.title` when `org.cncf.model.filepath` is non-empty but fails validation. If both annotations are absent or empty, or if the consumer does not use the fallback, how the consumer names the file is implementation-defined (for example, using the layer digest or rejecting the layer).
 - Any annotation-derived destination is untrusted. A consumer MUST validate it against the same path requirements as a tar entry name, MUST reject a path that resolves to the model root itself or has a trailing `/` (since a `.raw` layer is always a regular file), and MUST NOT write a layer whose destination is unsafe to the model root.
 
 **Atomicity:**
