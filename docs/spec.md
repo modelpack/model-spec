@@ -204,17 +204,17 @@ This specification does not define a transfer protocol. A model artifact is push
 
 **Transfer:**
 
-- The manifest and the [model artifact configuration](./config.md) are small and describe every layer (media type, size, annotations). A consumer MAY read them first and fetch only the layers it needs, for example the weights but not the datasets.
+- The manifest describes every layer (media type, size, annotations), and the [model artifact configuration](./config.md) holds the metadata of the model and the `diffIds` of its layers. Both are small. A consumer MAY read them first and fetch only the layers it needs, for example the weights but not the datasets.
 - A consumer SHOULD NOT fetch a blob it already holds, and a packager SHOULD [check whether the registry holds a blob](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#checking-if-content-exists-in-the-registry) before uploading it.
 - Layers are independent blobs, so they MAY be transferred concurrently.
-- A consumer SHOULD continue an interrupted download with an HTTP `Range` request where the registry [supports it](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-blobs), instead of starting again, and verify the complete blob against its digest.
+- A consumer SHOULD continue an interrupted download with an HTTP `Range` request where the registry [supports it](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-blobs), instead of starting again, and MUST verify the complete blob against its digest.
 - When an artifact is copied between repositories of one registry, the client MAY ask the registry to [mount](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#mounting-a-blob-from-another-repository) each blob instead of uploading it.
 
 **Below layer granularity:**
 
 - This specification does not define a chunked or seekable layer format, deltas between layers, or peer-to-peer transfer. A file that changes in part is a new layer in full.
-- An implementation MAY provide such a mechanism beside the distribution API, for example by distributing blobs peer to peer as [Dragonfly](https://d7y.io/) does, or by negotiating which content-defined chunks of a blob the other side lacks as the [llmman hub protocol](https://github.com/llmmanorg/llmman/blob/main/docs/hub.md#the-hub-protocol-chunk-aware-push-and-pull) does.
-- Such a mechanism MUST NOT change the artifact. The manifest, the configuration and every layer blob stay byte for byte what the packager produced, and a blob assembled from parts MUST match the digest in its descriptor before it is used. An artifact pushed with the mechanism can then be pulled by a client that only implements the distribution API, and the reverse.
+- An implementation MAY provide a transfer mechanism beside the distribution API, for example peer-to-peer blob distribution, content-defined chunking, or an index stored outside the artifact.
+- A transfer mechanism MUST NOT change the artifact. The manifest, the configuration and every layer blob stay byte for byte what the packager produced, and a blob assembled from parts MUST match the digest in its descriptor before it is used. An artifact pushed with the mechanism can then be pulled by a client that only implements the distribution API, and the reverse.
 
 ## Workflow
 
